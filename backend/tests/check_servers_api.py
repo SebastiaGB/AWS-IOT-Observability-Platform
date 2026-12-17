@@ -7,8 +7,26 @@ from fastapi.testclient import TestClient
 from sqlalchemy import delete, func, select, text
 
 from app.main import create_app
-from iot_common.database.connection import SessionLocal, engine
+from iot_common.database.connection import DATABASE_URL, SessionLocal, engine
 from iot_common.models import Incident, Room, RoomMetric, Server, ServerMetric
+
+AUTH_HEADERS = {"Authorization": "Bearer dev-admin-token"}
+TEST_DATABASE = "iot_platform_test"
+
+
+def verify_test_database():
+    print(
+        f"DB config host={DATABASE_URL.host}, port={DATABASE_URL.port}, "
+        f"database={DATABASE_URL.database}, user={DATABASE_URL.username}",
+        flush=True,
+    )
+    if DATABASE_URL.database != TEST_DATABASE:
+        raise RuntimeError(f"Aborting: expected {TEST_DATABASE}")
+    with SessionLocal() as db:
+        actual = db.scalar(text("SELECT current_database()"))
+    if actual != TEST_DATABASE:
+        raise RuntimeError(f"Aborting: PostgreSQL confirmed {actual!r}")
+    print(f"Database isolation confirmed: {actual}", flush=True)
 
 
 def counts():
@@ -29,8 +47,7 @@ def active_count():
 
 
 def check_servers_api():
-    assert engine.url.host == "127.0.0.1"
-    assert engine.url.database == "iot_platform"
+    verify_test_database()
     assert counts() == (1, 3, 0, 0, 0), "Use the clean local database"
     with SessionLocal() as db:
         assert db.get(Room, 1).incident_mode == "MANUAL"
@@ -47,7 +64,7 @@ def check_servers_api():
         )
 
     try:
-        with TestClient(create_app()) as client:
+        with TestClient(create_app(), headers=AUTH_HEADERS) as client:
             assert len(client.get("/api/servers").json()) == 3
             response = add(client, "history")
             assert response.status_code == 201
@@ -98,7 +115,7 @@ def check_servers_api():
             barrier = Barrier(2, timeout=15)
 
             def contender(i):
-                with TestClient(create_app()) as concurrent_client:
+                with TestClient(create_app(), headers=AUTH_HEADERS) as concurrent_client:
                     barrier.wait()
                     return add(concurrent_client, f"race-{i}").status_code
 

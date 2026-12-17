@@ -13,3 +13,5 @@
 **/*.tfvars
 **/node_modules
 **/*.log
+**/tests/
+docs/

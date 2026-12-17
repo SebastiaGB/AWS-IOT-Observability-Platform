@@ -2,8 +2,26 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select, text
 
 from app.main import create_app
-from iot_common.database.connection import SessionLocal, engine
+from iot_common.database.connection import DATABASE_URL, SessionLocal, engine
 from iot_common.models import Room
+
+AUTH_HEADERS = {"Authorization": "Bearer dev-admin-token"}
+TEST_DATABASE = "iot_platform_test"
+
+
+def verify_test_database():
+    print(
+        f"DB config host={DATABASE_URL.host}, port={DATABASE_URL.port}, "
+        f"database={DATABASE_URL.database}, user={DATABASE_URL.username}",
+        flush=True,
+    )
+    if DATABASE_URL.database != TEST_DATABASE:
+        raise RuntimeError(f"Aborting: expected {TEST_DATABASE}")
+    with SessionLocal() as db:
+        actual = db.scalar(text("SELECT current_database()"))
+    if actual != TEST_DATABASE:
+        raise RuntimeError(f"Aborting: PostgreSQL confirmed {actual!r}")
+    print(f"Database isolation confirmed: {actual}", flush=True)
 
 
 def snapshot():
@@ -14,13 +32,12 @@ def snapshot():
 
 
 def check_room_api():
-    assert engine.url.host == "127.0.0.1"
-    assert engine.url.database == "iot_platform"
+    verify_test_database()
     original = snapshot()
     assert original[0] == "MANUAL", "Use the initial local test state"
     initial_pool = engine.pool.checkedout()
     try:
-        with TestClient(create_app()) as client:
+        with TestClient(create_app(), headers=AUTH_HEADERS) as client:
             assert client.get("/api/room").json()["incident_mode"] == original[0]
             for mode in ("RANDOM", "RANDOM", "MANUAL"):
                 response = client.patch(

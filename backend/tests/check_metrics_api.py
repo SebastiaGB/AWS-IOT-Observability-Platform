@@ -5,12 +5,36 @@ from sqlalchemy import delete, func, select, text, update
 
 from app.dependencies import get_db
 from app.main import create_app
-from iot_common.database.connection import SessionLocal, engine
+from iot_common.database.connection import DATABASE_URL, SessionLocal, engine
 from iot_common.models import Incident, Room, RoomMetric, Server, ServerMetric
+
+TEST_DATABASE = "iot_platform_test"
+AUTH_HEADERS = {"Authorization": "Bearer dev-admin-token"}
 
 
 def progress(message):
     print(f"[INTEGRATION] {message}", flush=True)
+
+
+def verify_test_database():
+    progress(
+        "Conexión configurada: "
+        f"host={DATABASE_URL.host}, puerto={DATABASE_URL.port}, "
+        f"base={DATABASE_URL.database}, usuario={DATABASE_URL.username}"
+    )
+    if DATABASE_URL.database != TEST_DATABASE:
+        raise RuntimeError(
+            f"Integración abortada: SQLAlchemy debe apuntar a {TEST_DATABASE}"
+        )
+
+    with SessionLocal() as db:
+        actual_database = db.scalar(text("SELECT current_database()"))
+    if actual_database != TEST_DATABASE:
+        raise RuntimeError(
+            f"Integración abortada: PostgreSQL confirmó {actual_database!r}, "
+            f"se esperaba {TEST_DATABASE}"
+        )
+    progress(f"Aislamiento confirmado en {TEST_DATABASE}")
 
 
 def counts():
@@ -52,10 +76,7 @@ def server_metric(server_id, timestamp, alert=False, cpu=25, status="ON"):
 
 def main():
     progress("01 - Iniciando integración")
-    progress("02 - Abriendo sesión PostgreSQL para comprobar la base")
-    with SessionLocal() as db:
-        assert db.scalar(text("SELECT current_database()")) == "iot_platform"
-    progress("Base PostgreSQL comprobada")
+    verify_test_database()
     progress("Comprobando estado inicial de tablas")
     assert counts() == (1, 3, 0, 0, 0)
     progress("Midiendo conexiones ocupadas del pool")
@@ -63,7 +84,7 @@ def main():
     progress(f"Pool inicial: {baseline}; creando aplicación FastAPI")
     app = create_app()
     progress("03 - Comprobando petición inicial GET /api/metrics/latest")
-    with TestClient(app) as client:
+    with TestClient(app, headers=AUTH_HEADERS) as client:
         progress("Enviando petición HTTP inicial")
         response = client.get("/api/metrics/latest")
         progress(f"Petición inicial recibida: HTTP {response.status_code}")
@@ -111,7 +132,7 @@ def main():
         progress(f"Fixtures creadas: {fixture_ids}")
 
         progress("Abriendo TestClient para consultas con métricas")
-        with TestClient(app) as client:
+        with TestClient(app, headers=AUTH_HEADERS) as client:
 
             def latest():
                 progress("Enviando GET /api/metrics/latest con fixtures")
@@ -183,7 +204,7 @@ def main():
     progress("07 - Verificando estado final de tablas")
     assert counts() == (1, 3, 0, 0, 0)
     progress("Verificando que las sesiones se liberaron")
-    with TestClient(app) as client:
+    with TestClient(app, headers=AUTH_HEADERS) as client:
         progress("Comprobando otra vez el endpoint sin métricas")
         assert client.get("/api/metrics/latest").json() == empty
     assert engine.pool.checkedout() == baseline

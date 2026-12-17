@@ -7,6 +7,10 @@ RUN sed '/^-e /d' requirements.lock.txt > constraints.txt \
        -r constraints.txt -c constraints.txt ../shared
 
 FROM python:3.12-slim
+ARG IMAGE_VERSION=0.1.0-dev
+LABEL org.opencontainers.image.title="IoT Observability Platform Simulator" \
+      org.opencontainers.image.version="${IMAGE_VERSION}" \
+      org.opencontainers.image.description="IoT metrics and incident simulation engine"
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONPATH=/app/src

@@ -27,13 +27,25 @@ services:
     build:
       context: .
       dockerfile: simulator/Dockerfile
-    image: iot-simulator:local
+      args:
+        IMAGE_VERSION: ${SIMULATOR_IMAGE_VERSION:-0.1.0-dev}
+    image: iot-simulator:${SIMULATOR_IMAGE_VERSION:-0.1.0-dev}
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
-      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_DB: ${POSTGRES_TEST_DB:-iot_platform_test}
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, psycopg; os.kill(1, 0); c=psycopg.connect(host=os.environ['POSTGRES_HOST'], port=os.environ['POSTGRES_PORT'], dbname=os.environ['POSTGRES_DB'], user=os.environ['POSTGRES_USER'], password=os.environ['POSTGRES_PASSWORD'], connect_timeout=2); c.execute('SELECT 1').fetchone(); c.close()"
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     depends_on:
       postgres:
         condition: service_healthy
@@ -41,6 +53,38 @@ services:
     init: true
     restart: "no"
     profiles: [simulation]
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args:
+        IMAGE_VERSION: ${BACKEND_IMAGE_VERSION:-0.1.0-dev}
+    image: iot-backend:${BACKEND_IMAGE_VERSION:-0.1.0-dev}
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_TEST_DB:-iot_platform_test}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      AUTH_MODE: ${AUTH_MODE:-mock}
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; response=urlopen('http://127.0.0.1:8000/health/ready', timeout=3); assert response.status == 200"
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    stop_grace_period: 15s
+    restart: unless-stopped
 
 volumes:
   postgres_data:

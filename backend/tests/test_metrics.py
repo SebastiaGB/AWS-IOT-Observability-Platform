@@ -90,11 +90,12 @@ def test_statement():
     "rows,code",
     [([(1, None, None), (2, None, None)], 200), ([], 404)],
 )
-def test_http(rows, code):
+def test_http(rows, code, monkeypatch):
+    monkeypatch.setenv("AUTH_MODE", "mock")
     app = create_app()
     db = fake_db(rows)
     app.dependency_overrides[get_db] = lambda: db
-    with TestClient(app) as client:
+    with TestClient(app, headers={"Authorization": "Bearer dev-admin-token"}) as client:
         response = client.get("/api/metrics/latest")
     assert response.status_code == code
     if code == 200:

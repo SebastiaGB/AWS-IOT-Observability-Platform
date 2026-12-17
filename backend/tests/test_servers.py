@@ -30,10 +30,13 @@ def db():
 
 
 @pytest.fixture
-def client(db):
+def client(db, monkeypatch):
+    monkeypatch.setenv("AUTH_MODE", "mock")
     app = create_app()
     app.dependency_overrides[get_db] = lambda: db
-    with TestClient(app) as test_client:
+    with TestClient(
+        app, headers={"Authorization": "Bearer dev-admin-token"}
+    ) as test_client:
         yield test_client
     app.dependency_overrides.clear()
 

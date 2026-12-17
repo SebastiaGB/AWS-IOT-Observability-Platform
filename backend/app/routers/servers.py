@@ -1,13 +1,18 @@
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Path, Response
+from fastapi import APIRouter, Depends, HTTPException, Path, Response
 
+from app.auth import get_current_user, require_admin
 from app.dependencies import DbSession
 from app.schemas.server import ServerCreate, ServerRead, ServerStatusUpdate
 from app.services import servers as service
 from app.services.room import RoomNotFoundError
 
-router = APIRouter(prefix="/api/servers", tags=["servers"])
+router = APIRouter(
+    prefix="/api/servers",
+    tags=["servers"],
+    dependencies=[Depends(get_current_user)],
+)
 ServerId = Annotated[int, Path(gt=0)]
 
 
@@ -16,7 +21,7 @@ def read_servers(db: DbSession) -> list[ServerRead]:
     return service.list_servers(db)
 
 
-@router.post("", status_code=201, response_model=ServerRead)
+@router.post("", status_code=201, response_model=ServerRead, dependencies=[Depends(require_admin)])
 def add_server(payload: ServerCreate, db: DbSession) -> ServerRead:
     try:
         return service.create_server(db, payload)
@@ -26,7 +31,11 @@ def add_server(payload: ServerCreate, db: DbSession) -> ServerRead:
         raise HTTPException(409, "Maximum of 12 servers reached") from None
 
 
-@router.patch("/{server_id}/status", response_model=ServerRead)
+@router.patch(
+    "/{server_id}/status",
+    response_model=ServerRead,
+    dependencies=[Depends(require_admin)],
+)
 def change_server_status(
     server_id: ServerId, payload: ServerStatusUpdate, db: DbSession
 ) -> ServerRead:
@@ -38,7 +47,12 @@ def change_server_status(
         raise HTTPException(404, "Server not found") from None
 
 
-@router.delete("/{server_id}", status_code=204, response_class=Response)
+@router.delete(
+    "/{server_id}",
+    status_code=204,
+    response_class=Response,
+    dependencies=[Depends(require_admin)],
+)
 def remove_server(server_id: ServerId, db: DbSession) -> Response:
     try:
         service.delete_server(db, server_id)

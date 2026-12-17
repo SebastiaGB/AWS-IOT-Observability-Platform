@@ -18,6 +18,14 @@ def test_openapi_metadata():
         assert "patch" in schema["paths"]["/api/servers/{server_id}/status"]
         assert "delete" in schema["paths"]["/api/servers/{server_id}"]
         assert "get" in schema["paths"]["/api/metrics/latest"]
+        security_schemes = schema["components"]["securitySchemes"]
+        assert any(
+            scheme.get("type") == "http" and scheme.get("scheme") == "bearer"
+            for scheme in security_schemes.values()
+        )
+        for path, operations in schema["paths"].items():
+            if path.startswith("/api/"):
+                assert all("security" in operation for operation in operations.values())
 
 
 def test_swagger_ui():
