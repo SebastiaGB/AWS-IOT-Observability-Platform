@@ -1,0 +1,12 @@
+output "alb_arn" { value = aws_lb.shared.arn }
+output "alb_dns_name" { value = aws_lb.shared.dns_name }
+output "alb_zone_id" { value = aws_lb.shared.zone_id }
+output "grafana_target_group_arn" { value = aws_lb_target_group.grafana.arn }
+output "grafana_task_role_arn" { value = aws_iam_role.grafana_task.arn }
+output "grafana_task_role_name" { value = aws_iam_role.grafana_task.name }
+output "alb_arn_suffix" { value = aws_lb.shared.arn_suffix }
+output "ecs_cluster_name" { value = aws_ecs_cluster.this.name }
+output "simulator_service_name" { value = aws_ecs_service.simulator.name }
+output "grafana_service_name" { value = aws_ecs_service.grafana.name }
+output "beanstalk_environment_name" { value = aws_elastic_beanstalk_environment.backend.name }
+output "grafana_admin_secret_arn" { value = aws_secretsmanager_secret.grafana_admin.arn }

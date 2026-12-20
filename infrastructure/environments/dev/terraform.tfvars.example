@@ -1,0 +1,8 @@
+account_id                 = "795776474230"
+aws_region                 = "eu-west-1"
+frontend_bucket_name       = "iot-observability-platform-dev-795776474230"
+beanstalk_solution_stack   = "REEMPLAZAR_POR_PLATAFORMA_PYTHON_3_12_EB_EN_EU_WEST_1"
+simulator_image_tag        = "REEMPLAZAR_POR_TAG_INMUTABLE_PUBLICADO"
+grafana_root_url           = "https://REEMPLAZAR_POR_DOMINIO_CLOUDFRONT/grafana/"
+notification_email         = ""
+monthly_budget_amount      = 20

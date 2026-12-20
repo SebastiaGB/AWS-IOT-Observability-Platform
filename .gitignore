@@ -13,6 +13,15 @@ __pycache__/
 *.tfstate
 *.tfstate.*
 *.tfvars
+*.tfvars.json
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
 
 # Python packaging
 *.egg-info/
